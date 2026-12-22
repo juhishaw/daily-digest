@@ -1,0 +1,36 @@
+name: Daily digest
+
+on:
+  schedule:
+    # 09:17 and 17:47 IST. The second run only commits if the first was skipped.
+    - cron: '47 3 * * *'
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: daily-digest
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/digest.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Commit if there is a new digest
+        run: |
+          git add digests
+          if git diff --cached --quiet; then
+            echo "Nothing new"
+            exit 0
+          fi
+          git config user.name "juhishaw"
+          git config user.email "29744917+juhishaw@users.noreply.github.com"
+          git commit -m "digest: $(date +%F)"
+          git push
